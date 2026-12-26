@@ -89,7 +89,7 @@ class LabelLoadStatisticsQueueLengthTest {
 
         // Add the job to the build queue several times with an assigned label.
         for (int i = 0; i < 3; i++) {
-            assertNotNull(project.scheduleBuild2(0, CAUSE, new LabelAssignmentActionImpl(),
+            assertNotNull(project.scheduleBuild2(0, CAUSE, new LabelAssignmentActionImpl(LABEL_STRING),
                     new ParametersAction(new StringParameterValue(
                             PARAMETER_NAME, String.valueOf(i)))));
         }
@@ -177,6 +177,23 @@ class LabelLoadStatisticsQueueLengthTest {
                 "After assigning an alternate label to the job, the queue length load statistic for the alternate label should be greater than 0.");
     }
 
+    /**
+     * Verify that a build waiting for a label expression is not counted for an atom that has the same name.
+     */
+    @Test
+    void queueLengthDoesNotCountExpressionForAtomWithSameName() throws Exception {
+        Label atom = j.jenkins.getLabelAtom("a&&b");
+        Label expression = Label.get("a && b");
+        assertEquals(atom.getName(), expression.getName());
+
+        FreeStyleProject project = createTestProject();
+        assertNotNull(project.scheduleBuild2(0, CAUSE, new LabelAssignmentActionImpl("a && b")));
+        maintainQueueAndForceRunOfLoadStatisticsUpdater(project);
+
+        assertEquals(1, expression.loadStatistics.computeSnapshot().getQueueLength());
+        assertEquals(0, atom.loadStatistics.computeSnapshot().getQueueLength());
+    }
+
     private FreeStyleProject createTestProject() throws IOException {
         FreeStyleProject project = j.createFreeStyleProject(PROJECT_NAME);
         // In order to queue multiple builds of the job it needs to be
@@ -211,6 +228,12 @@ class LabelLoadStatisticsQueueLengthTest {
 
     private static class LabelAssignmentActionImpl implements
             LabelAssignmentAction {
+        private final String label;
+
+        LabelAssignmentActionImpl(String label) {
+            this.label = label;
+        }
+
         @Override
         public String getIconFileName() {
             return null;
@@ -228,7 +251,7 @@ class LabelLoadStatisticsQueueLengthTest {
 
         @Override
         public Label getAssignedLabel(@NonNull SubTask p_task) {
-            return Label.get(LABEL_STRING);
+            return Label.get(label);
         }
     }
 }

@@ -116,8 +116,8 @@ public abstract class Label extends Actionable implements Comparable<Label>, Mod
 
             @Override
             protected boolean matches(Queue.Item item, SubTask subTask) {
-                final Label l = item.getAssignedLabelFor(subTask);
-                return l != null && Label.this.matches(l.name);
+                // An atom and an expression can have the same name, so do not compare only the names
+                return Label.this.equals(item.getAssignedLabelFor(subTask));
             }
         };
         this.nodeProvisioner = new NodeProvisioner(this, loadStatistics);
